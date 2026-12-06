@@ -9,7 +9,7 @@ class Routes
     private $routes = [];
     public function add(string $requestMethod, string $path, array $params): self
     {
-        $this->routes[$requestMethod] = [
+        $this->routes[strtolower($requestMethod)][] = [
             'path' => $path,
             'params' => $params
         ];
@@ -45,7 +45,9 @@ class Routes
         //     $matches = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
         //     return $matches;
         // }
-        foreach ($this->routes[$request_method] as $route) {
+        $request_method = strtolower($request_method);
+
+        foreach ($this->routes[$request_method] ?? [] as $route) {
             $pattern = $this->getPatternFromRoutePath($route['path']);
 
             if (preg_match($pattern, $path, $matches)) {
@@ -80,10 +82,10 @@ class Routes
         $segments = explode('/', $route_path);
         $segments = array_map(function (string $segment) {
             if (preg_match("#^\{([a-z0-9A-Z]*)\}$#", $segment, $matches)) {
-                return "(?<" . $matches[1] . ">)";
+                return "(?<" . $matches[1] . ">[^/]+)";
             }
 
-            if (preg_match("#^\{([a-z0-9A-Z]*):(.+)\}$#", $segments, $matches)) {
+            if (preg_match("#^\{([a-z0-9A-Z]*):(.+)\}$#", $segment, $matches)) {
                 return "(?<" . $matches[1] . ">" . $matches[2] . ")";
             }
             return $segment;

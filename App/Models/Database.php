@@ -6,21 +6,22 @@ class Database
 {
     private $files = [];
     private $file = null;
-    public static $data_path = DATA_PATH;
-    public function __contruct(
+    public static string $data_path = DATA_PATH;
+    public function __construct(
         string $fileName
     ) {
-        $this->$files = $this->getDataFromDirectory();
+        $this->files = $this->getDataFromDirectory();
 
-        if (! file_exists($fileName) || !in_array($fileName, $this->$files)) {
+        if (! file_exists($fileName) || !in_array($fileName, $this->files)) {
             trigger_error('File not found: ' . $fileName, E_USER_ERROR);
         }
         $this->file = fopen($fileName, 'r');
     }
 
 
-    public function getDataFromDirectory(string $dirPath = self::data_path): array
+    public function getDataFromDirectory(?string $dirPath = null): array
     {
+        $dirPath ??= self::$data_path;
         $files = [];
         $dir   = scandir($dirPath);
         foreach ($dir as $file) {
@@ -49,7 +50,7 @@ class Database
     }
 
 
-    public function getDataById(int $id = 0): array
+    public function getDataById(int $id = 0): array | null
     {
         if ($id < 1) {
             return [];
@@ -77,7 +78,7 @@ class Database
     {
 
         if (empty($this->files)) {
-            $this->files = getDataFromDirectory(self::$data_path);
+            $this->files = $this->getDataFromDirectory(self::$data_path);
         }
         return $this->files;
 

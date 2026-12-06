@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Framework;
 
 use ReflectionMethod;
+use UnexpectedValueException;
 use App\Framework\Container;
 use App\Framework\Exceptions\PageNotFoundException;
 use App\Framework\Request;
@@ -32,7 +33,7 @@ class Dispatcher
         }
 
         $action = $this->getActionName($route['action']) ?? 'index';
-        $controller = $this->getControllerName($route['controller'], $route['namespace']) ?? 'home';
+        $controller = $this->getControllerName($route['controller'], $route['namespace'] ?? '') ?? 'home';
 
         // require_once CONTROLLERS_PATH . $controller . '.php';
         // $controller_class = 'App\Controllers\\' . ucfirst($controller);

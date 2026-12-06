@@ -4,13 +4,17 @@ namespace App\Framework;
 
 use App\Models\Database;
 use App\Models\DB;
+use PDO;
 
 abstract class Model
 {
     protected $fileName;
+    protected ?string $tempFileName = null;
+    protected $tempFile = null;
     protected array $errors = [];
     public function __construct(
-        private Database $db
+        private Database $db,
+        private ?DB $pdo = null
     ) {
     }
 
@@ -25,10 +29,13 @@ abstract class Model
         return DATA_PATH . $singularTableName . 's' . '.csv';
     }
 
+    abstract protected function handleTempFile($file): bool;
+    abstract protected function closeTempFile(bool $action, bool $written): bool;
+
     public function getTransactionData(): array
     {
 
-        $transactions = $this->db->getDataFromFile($this->getFileName(), $this->extractTransaction);
+        $transactions = $this->db->getDataFromFile($this->getFileName(), [$this, "extractTransaction"]);
 
         $totals = $this->getTotals($transactions);
 
@@ -58,13 +65,13 @@ abstract class Model
         fclose($file);
 
         if ($written !== false) {
-            return $this->getNameOfTransaction($transaction['checkNumber']);
+            return $this->getNameOfTransaction($transaction['checkNumber'] ?? '');
         } else {
             return false;
         }
     }
 
-    public function updateTransaction(array $transaction): bool|string
+    public function updateTransaction(array $transaction): bool|array
     {
 
         $this->validate($transaction);
@@ -79,7 +86,7 @@ abstract class Model
             return false;
         }
 
-        if (!$this->handleTempFile()) {
+        if (!$this->handleTempFile($file)) {
             return false;
         }
 
@@ -122,7 +129,7 @@ abstract class Model
         }
 
 
-        if (!$this->handleTempFile()) {
+        if (!$this->handleTempFile($file)) {
             return false;
         }
 
@@ -166,34 +173,20 @@ abstract class Model
 
     public function updateDatabase(int $transactionId, array $transaction): bool
     {
-        $sql = "UPDATE INTO transactions ";
+        $sql = "UPDATE transactions SET ";
         unset($transaction['id']);
         $keys = array_keys($transaction);
         array_walk($keys, function (&$value) {
-            $value = "{$values} = ?";
+            $value = "{$value} = ?";
         });
-        $placeholders = implode($keys, ', ');
+        $placeholders = implode(', ', $keys);
         $sql .= $placeholders;
         $sql .= " WHERE id = ?;";
 
-        $db = new DB();
-        $db->prepare($sql);
+        $values = array_values($transaction);
+        $values[] = $transactionId;
 
-        $idx = 1;
-        foreach ($transaction as $value) {
-
-            $type = match($gettype($value)) {
-                "boolean" => PDO::PARAM_BOOL,
-                "integer" => PDO::PARAM_INT,
-                "NULL" => PDO::PARAM_NULL,
-                default => PDO::PARAM_STR
-            };
-
-            $db->bindValue($idx++, $value, $type);
-        }
-        $db->bindValue($idx++, $transactionId, PDO::PARAM_INT);
-        return $db->execute();
-
+        return $this->prepareAndBind($sql, $values)->execute();
     }
 
     public function insertDatabase(array $transaction): bool
@@ -204,22 +197,28 @@ abstract class Model
         $sql = "INSERT INTO transactions ({$columns})
                 VALUES ($placeholders)";
 
-        $db = new DB();
-        $db->prepare($sql);
+        return $this->prepareAndBind($sql, array_values($transaction))->execute();
+    }
 
-        $idx = 1;
-        foreach ($transaction as $value) {
+    private function prepareAndBind(string $sql, array $values): \PDOStatement
+    {
+        if ($this->pdo === null) {
+            throw new \RuntimeException('Database PDO connection is not configured.');
+        }
 
-            $type = match($gettype($value)) {
+        $stmt = $this->pdo->prepare($sql);
+        foreach ($values as $idx => $value) {
+            $type = match(gettype($value)) {
                 "boolean" => PDO::PARAM_BOOL,
                 "integer" => PDO::PARAM_INT,
                 "NULL" => PDO::PARAM_NULL,
                 default => PDO::PARAM_STR
             };
 
-            $db->bindValue($idx++, $value, $type);
+            $stmt->bindValue($idx + 1, $value, $type);
         }
-        return $db->execute();
+
+        return $stmt;
     }
 
     public function getTotals(array $transactions): array
@@ -232,7 +231,7 @@ abstract class Model
         $files = $this->db->allFilesInfo();
         $transactions = [];
         foreach ($files as $file) {
-            $transactions = array_merge($transactions, $db->getDataFromFile($file, $this->extractTransaction));
+            $transactions = array_merge($transactions, $this->db->getDataFromFile($file, [$this, "extractTransaction"]));
         }
         return $transactions;
     }
@@ -256,7 +255,7 @@ abstract class Model
         return $this->errors;
     }
 
-    protected function validate(array $value): bool
+    protected function validate(array $value): void
     {
     }
 

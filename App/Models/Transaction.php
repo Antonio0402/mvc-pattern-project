@@ -6,9 +6,7 @@ use App\Framework\Model;
 
 class Transaction extends Model
 {
-    protected $fileName =
-        DATA_PATH . 'transactions.csv';
-
+    protected $fileName = DATA_PATH . 'transactions.csv';
 
     protected function validate(array $value): void
     {
@@ -44,10 +42,9 @@ class Transaction extends Model
         }
     }
 
-    public function handleTempFile(): bool
+    public function handleTempFile($file): bool
     {
-
-        $tempFileName = tempnam(dirname($fileName), 'transactions_');
+        $tempFileName = tempnam(dirname($this->fileName), 'transactions_');
         if ($tempFileName === false) {
             fclose($file);
             return false;
@@ -72,7 +69,7 @@ class Transaction extends Model
         if ($this->tempFile === null || $this->tempFileName === null) {
             return false;
         }
-        fclose($tempFile);
+        fclose($this->tempFile);
 
         if (! $action || ! $written) {
             unlink($this->tempFileName);

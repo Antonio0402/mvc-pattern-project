@@ -3,7 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\Transaction as TransactionModel;
-use App\Model\Database;
+use App\Models\Database;
 use App\Framework\Controller;
 
 class Transactions extends Controller
@@ -15,7 +15,7 @@ class Transactions extends Controller
     public function __construct(
     ) {
         if (self::$transactionModel === null) {
-            self::$transactionModel = new TransactionModel(new Database(TransactionModel::$filename));
+            self::$transactionModel = new TransactionModel(new Database(DATA_PATH . 'transactions.csv'));
         }
 
         $this->data = self::$transactionModel->getTransactionData();
@@ -52,8 +52,8 @@ class Transactions extends Controller
     public function update()
     {
         $transaction = self::$transactionModel->updateTransaction($row);
-
-        $itemSlug = self::$transactionModel->getNameOfTransaction($transaction['checkNumber']);
+        $extractedTransaction = self::$transactionModel->extractTransaction($transaction);
+        $itemSlug = self::$transactionModel->getNameOfTransaction($extractedTransaction['checkNumber']);
         if ($transaction) {
             header("Location: /transactions/{$itemSlug}");
             exit();
@@ -61,7 +61,7 @@ class Transactions extends Controller
             $errors = self::$transactionModel->getErrors();
 
             echo $this->view->render('Transaction/edit.mvc.php', [
-                'transaction' => $transaction,
+                'transaction' => $extractedTransaction,
                 'errors' => $errors,
                 'btnText' => 'Save',
                 'slug' => $itemSlug
