@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Framework;
 
-use ReflectionMethod;
-use UnexpectedValueException;
 use App\Framework\Container;
 use App\Framework\Exceptions\PageNotFoundException;
 use App\Framework\Request;
 use App\Framework\TemplateViewerInterface;
+use Exception;
+use ReflectionMethod;
+use UnexpectedValueException;
 
 class Dispatcher
 {
@@ -32,8 +33,8 @@ class Dispatcher
             throw new PageNotFoundException("404 Not Found on route of {$path}");
         }
 
-        $action = $this->getActionName($route['action']) ?? 'index';
-        $controller = $this->getControllerName($route['controller'], $route['namespace'] ?? '') ?? 'home';
+        $action = $this->getActionName($route['action'] ?? 'index') ;
+        $controller = $this->getControllerName($route['controller'] ?? 'home', $route['namespace'] ?? '');
 
         // require_once CONTROLLERS_PATH . $controller . '.php';
         // $controller_class = 'App\Controllers\\' . ucfirst($controller);
@@ -60,7 +61,11 @@ class Dispatcher
         foreach ($parameters as $param) {
             $name = $param->getName();
             if ($name) {
-                $args[$name] = !$param->isOptional() ? $route[$name] : null;
+                $args[$name] = !$param->isOptional() 
+                ? $route[$name] ?? ($param->isOptional() 
+                    ? $param->getDefaultValue()
+                    : throw new Exception("Error Processing Request", 1))
+                : null;
             }
         }
         return $args;
@@ -72,7 +77,7 @@ class Dispatcher
         $name = str_replace('-', '', ucwords($name, '-'));
         $controllerNamespace = "App\Controllers";
         if ($namespace) {
-            $controllerNamespace = '\\' . $namespace;
+            $controllerNamespace = '\\' . 'App\Controllers\\' . $namespace;
         }
         return $controllerNamespace . "\\" . $name;
     }

@@ -37,12 +37,12 @@ class ErrorHandler
             $template = '500.php';
         }
 
-        if ($_ENV['SHOW_ERRORS'] === 'true') {
+        if (($_ENV['SHOW_ERRORS'] ?? '') === 'true') {
             ini_set('display_errors', 1);
         } else {
             ini_set('display_errors', 0);
-            init_set('log_errors', 1);
-            echo init_get('error_log');
+            ini_set('log_errors', 1);
+            echo ini_get('error_log');
         }
         $displayErrors = (bool)ini_get('display_errors');
         require VIEWS_PATH . "{$template}";

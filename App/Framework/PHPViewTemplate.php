@@ -10,6 +10,6 @@ class PHPViewTemplate implements TemplateViewerInterface
 
         ob_start();
         require_once(VIEWS_PATH . "{$template}");
-        ob_get_clean();
+        echo ob_get_clean();
     }
 }

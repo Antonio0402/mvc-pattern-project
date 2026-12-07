@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\App;
+// use App\App;
 use App\Framework\Dispatcher;
 use App\Framework\Request;
 
@@ -15,7 +15,7 @@ define('DATA_PATH', MODELS_PATH . 'data' . DIRECTORY_SEPARATOR);
 define('VIEWS_PATH', $root . 'views' . DIRECTORY_SEPARATOR);
 define('CONFIG_PATH', $root . 'config' . DIRECTORY_SEPARATOR);
 
-require_once APP_PATH . 'App.php';
+// require_once APP_PATH . 'App.php';
 require_once APP_PATH . 'helpers.php';
 
 function autoload($class)

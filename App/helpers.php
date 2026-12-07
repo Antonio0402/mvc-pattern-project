@@ -8,7 +8,7 @@ function formatDollarAmount( float $amount ): string {
 	$isNegative = $amount < 0;
 
 	return $isNegative
-		? sprintf( '-$%.2f', number_format( abs( $amount ) ) )
-		: sprintf( '$%.2f', number_format( abs( $amount ) ) );
+		? sprintf( '-$', number_format( abs( $amount ), 2 ) )
+		: sprintf( '$', number_format( abs( $amount ) ), 2 );
 
 }
