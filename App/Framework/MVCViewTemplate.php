@@ -2,50 +2,65 @@
 
 namespace App\Framework;
 
+use RuntimeException;
+
 class MVCViewTemplate implements TemplateViewerInterface
 {
     public function render(string $template, array $args = []): string
     {
-        extract($args, EXTR_SKIP);
+        $code = $this->readTemplate($template);
 
-        $code = file_get_contents(VIEWS_PATH . "{$template}");
-
-        if (preg_match('/^{% extends "(?<template>.*)" %}/', $code, $matches)) {
-            $base = get_file_contents(VIEWS_PATH . "{$matches['template']}");
+        if (preg_match('/^\s*{%\s*extends\s+[\'"](?<template>[^\'"]+)[\'"]\s*%}/', $code, $matches)) {
+            $base = $this->readTemplate($matches['template']);
             $blocks = $this->getBlocks($code);
-            $code = $this->getYields($base, $blocks);
+            $code = $this->applyYields($base, $blocks);
         }
 
-        $template = $this->replaceVariables($code);
-        $template = $this->replacePHP($template);
-        $template = $this->includeFile($template);
+        $code = $this->includeFiles($code);
+        $code = $this->replaceVariables($code);
+        $code = $this->replacePHP($code);
+
+        extract($args, EXTR_SKIP);
 
         ob_start();
-
-        eval('?>' . $template);
-
-        // require_once(VIEWS_PATH . "{$template}");
-        return (string) ob_get_clean();
+        try {
+            eval('?>' . $code);
+            return (string) ob_get_clean();
+        } catch (\Throwable $e) {
+            ob_end_clean();
+            throw $e;
+        }
     }
 
-    public function replaceVariables(string $value)
+    private function readTemplate(string $template): string
     {
-        $template = preg_replace('/{{\s*(\S+)\s*}}/', '<?= htmlspecialchars(\$$1 ?? "", ENT_QUOTES, "UTF-8") ?>', $value);
+        $path = VIEWS_PATH . $template;
+        $contents = is_file($path) ? file_get_contents($path) : false;
+        if ($contents === false) {
+            throw new RuntimeException("Template not found: {$template}");
+        }
 
-        return $template;
+        return $contents;
     }
 
-    public function replacePHP(string $code)
+    private function replaceVariables(string $code): string
     {
-        $template = preg_replace('/{%\s*(.+)\s*%}/', '<?php \$1 ?>', $code);
-
-        return $template;
+        return (string) preg_replace(
+            '/\{\{\s*(.+?)\s*\}\}/',
+            '<?= htmlspecialchars((string) ($1), ENT_QUOTES, "UTF-8") ?>',
+            $code
+        );
     }
 
-    public function getBlocks(string $code)
+    private function replacePHP(string $code): string
+    {
+        return (string) preg_replace('/\{%\s*(.+?)\s*%\}/', '<?php $1 ?>', $code);
+    }
+
+    private function getBlocks(string $code): array
     {
         $blocks = [];
-        preg_match_all('/{% block (?<name>\w+) %}(?<content>.*?){% endblock %}/s', $code, $matches, PREG_SET_ORDER);
+        preg_match_all('/{%\s*block\s+(?<name>\w+)\s*%}(?<content>.*?){%\s*endblock\s*%}/s', $code, $matches, PREG_SET_ORDER);
 
         foreach ($matches as $match) {
             $blocks[$match['name']] = $match['content'];
@@ -54,26 +69,21 @@ class MVCViewTemplate implements TemplateViewerInterface
         return $blocks;
     }
 
-    public function getYields(string $code, array $blocks)
+    private function applyYields(string $code, array $blocks): string
     {
-        preg_match_all('/{% yeild (?<name>\w+) %}/', $code, $matches, PREG_SET_ORDER);
-        foreach ($matches as $match) {
-            $name = $match['name'];
-            $block = $blocks[$name];
-
-            $code = str_replace($match[0], $block, $code);
-        }
+        return (string) preg_replace_callback(
+            '/{%\s*yield\s+(?<name>\w+)\s*%}/',
+            fn(array $match): string => $blocks[$match['name']] ?? '',
+            $code
+        );
     }
 
-    private function includeFile(string $code)
+    private function includeFiles(string $code): string
     {
-        if (preg_match_all('/{% include (?<template>.*) %}/', $code, $matches, PREG_SET_ORDER)) {
-            foreach ($matches as $match) {
-                $content = get_file_contents(VIEWS_PATH . "{$match['template']}");
-
-                $code = preg_replace('/{% include \"$template\" %}/', $content, $code);
-            }
-        }
-        return $code;
+        return (string) preg_replace_callback(
+            '/{%\s*include\s+[\'"](?<template>[^\'"]+)[\'"]\s*;?\s*%}/',
+            fn(array $match): string => $this->includeFiles($this->readTemplate($match['template'])),
+            $code
+        );
     }
 }

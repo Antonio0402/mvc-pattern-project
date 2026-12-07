@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Controllers\Transactions;
 use App\Framework\Container;
 use App\Framework\Exceptions\PageNotFoundException;
-use App\Framework\PHPViewTemplate;
+use App\Framework\MVCViewTemplate;
 use App\Framework\Request;
 use App\Framework\Response;
 use App\Framework\TemplateViewerInterface;
@@ -18,6 +18,8 @@ define('MODELS_PATH', APP_PATH . 'Models' . DIRECTORY_SEPARATOR);
 define('DATA_PATH', MODELS_PATH . 'data' . DIRECTORY_SEPARATOR);
 define('VIEWS_PATH', $root . 'views' . DIRECTORY_SEPARATOR);
 define('CONFIG_PATH', $root . 'config' . DIRECTORY_SEPARATOR);
+
+require_once APP_PATH . 'helpers.php';
 
 spl_autoload_register(function (string $class): void {
     $relative = preg_replace('/^App\\\\/', '', $class);
@@ -33,7 +35,7 @@ copy(DATA_PATH . 'transactions.csv', $tempCsv);
 try {
     $container = new Container();
     $container->set(Database::class, fn() => new Database($tempCsv));
-    $container->set(TemplateViewerInterface::class, fn() => new PHPViewTemplate());
+    $container->set(TemplateViewerInterface::class, fn() => new MVCViewTemplate());
 
     $makeController = function (array $post = []) use ($container): Transactions {
         /** @var Transactions $controller */
@@ -50,13 +52,18 @@ try {
     $initial = $model->getTransactionData();
     assert(count($initial['transactions']) === 25);
 
-    // 2. index() returns 200 Response
+    // 2. index() renders Transactions table & totals cleanly
     $indexRes = $makeController()->index();
     assert($indexRes->getStatusCode() === 200);
+    assert(str_contains($indexRes->getBody(), '<title>Transactions</title>'));
+    assert(str_contains($indexRes->getBody(), 'Transaction 1'));
+    assert(str_contains($indexRes->getBody(), '$150.43'));
 
-    // 3. insert() validation failure returns 200 with errors and writes nothing
+    // 3. insert() validation failure renders errors in new.mvc.php without writing
     $badInsertRes = $makeController(['date' => 'bad', 'description' => '', 'amount' => 'abc'])->insert();
     assert($badInsertRes->getStatusCode() === 200);
+    assert(str_contains($badInsertRes->getBody(), 'Date must be valid.'));
+    assert(str_contains($badInsertRes->getBody(), 'Create Transaction'));
     assert(count($model->getTransactionData()['transactions']) === 25);
 
     // 4. insert() valid transaction appends row and redirects
@@ -70,9 +77,20 @@ try {
     assert($insertRes->getHeaders() === ['Location: /transactions/9999']);
     assert(count($model->getTransactionData()['transactions']) === 26);
 
-    // 5. show() & edit() find inserted row
-    assert($makeController()->show('9999')->getStatusCode() === 200);
-    assert($makeController()->edit('9999')->getStatusCode() === 200);
+    // 5. show(), edit(), and delete() render expected HTML
+    $showRes = $makeController()->show('9999');
+    assert($showRes->getStatusCode() === 200);
+    assert(str_contains($showRes->getBody(), 'Test Entry'));
+
+    $editRes = $makeController()->edit('9999');
+    assert($editRes->getStatusCode() === 200);
+    assert(str_contains($editRes->getBody(), 'action="/transactions/9999/update"'));
+    assert(str_contains($editRes->getBody(), 'Save Transaction'));
+
+    $deleteRes = $makeController()->delete('9999');
+    assert($deleteRes->getStatusCode() === 200);
+    assert(str_contains($deleteRes->getBody(), 'type="submit"'));
+    assert(str_contains($deleteRes->getBody(), 'href="/transactions/9999"'));
 
     // 6. update() rewrites matching row and preserves CSV header
     $updateRes = $makeController([

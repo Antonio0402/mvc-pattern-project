@@ -1,5 +1,5 @@
 {% extends 'base.mvc.php' %}
-{% blocks title %}Transaction{% endblock %}
+{% block title %}Transaction{% endblock %}
 {% block head %}
 <style>
         table {
@@ -15,7 +15,7 @@
         }
     </style>
 {% endblock %}
-<body>
+{% block content %}
     {% if (! empty($currentTransaction)): %}
     <table>
         <thead>
@@ -28,20 +28,20 @@
         </thead>
         <tbody>
             <tr>
-                <td>{% formatDate($currentTransaction['date']) %}</td>
-                <td>{{ currentTransaction['checkNumber'] }}</td>
-                <td>{{ currentTransaction['description'] }}</td>
+                <td>{{ formatDate($currentTransaction['date']) }}</td>
+                <td>{{ $currentTransaction['checkNumber'] }}</td>
+                <td>{{ $currentTransaction['description'] }}</td>
                 <td>
                     {% if ($currentTransaction['amount'] < 0): %}
                     <span style="color: red;">
-                        {% formatDollarAmount($currentTransaction['amount']) %}
+                        {{ formatDollarAmount($currentTransaction['amount']) }}
                     </span>
                     {% elseif ($currentTransaction['amount'] > 0): %}
                     <span style="color: green;">
-                        {% formatDollarAmount($currentTransaction['amount']) %}
+                        {{ formatDollarAmount($currentTransaction['amount']) }}
                     </span>
                     {% else: %}
-                    {% formatDollarAmount($currentTransaction['amount']) %}
+                    {{ formatDollarAmount($currentTransaction['amount']) }}
                     {% endif %}
                 </td>
             </tr>
@@ -50,6 +50,4 @@
     {% else: %}
     <p>Transaction not found.</p>
     {% endif %}
-</body>
-
-</html>
+{% endblock %}

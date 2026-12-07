@@ -9,7 +9,7 @@ $container->set(App\Models\Database::class, function () {
 });
 
 $container->set(App\Framework\TemplateViewerInterface::class, function () {
-    return new App\Framework\PHPViewTemplate();
+    return new App\Framework\MVCViewTemplate();
 });
 
 return $container;

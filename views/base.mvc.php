@@ -2,13 +2,13 @@
 <html lang="en">
 
 <head>
-    <title>{% yeild title %}</title>
+    <title>{% yield title %}</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/water.css@2/out/water.css">
-    {% yeild head %}
+    {% yield head %}
 </head>
 <body>
-    {% yeild content %}
+    {% yield content %}
 </body>
 </html>

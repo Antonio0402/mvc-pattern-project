@@ -6,14 +6,14 @@
         <ul>
             {% foreach ($errors as $field => $message): %}
                 <li>
-                    <strong><?= htmlspecialchars((string) $field, ENT_QUOTES, 'UTF-8') ?>:</strong>
-                    <?= htmlspecialchars((string) $message, ENT_QUOTES, 'UTF-8') ?>
+                    <strong>{{ $field }}:</strong>
+                    {{ $message }}
                 </li>
-            {% endforeach; %}
+            {% endforeach %}
         </ul>
-    {% endif; %}
-        <form action="/transactions/{{ $transaction['checkNumber'] }}/update" method="post">
-    {% include "form.php" %}
+    {% endif %}
+    <form action="/transactions/{{ $transaction['checkNumber'] ?? '' }}/update" method="post">
+        {% include 'Transaction/form.mvc.php' %}
     </form>
-    <a href="/transactions/{{ $itemSlug }}">Cancel</a
+    <a href="/transactions/{{ $slug ?? '' }}">Cancel</a>
 {% endblock %}
