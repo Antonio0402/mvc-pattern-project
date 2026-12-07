@@ -4,7 +4,7 @@ namespace App\Framework;
 
 class MVCViewTemplate implements TemplateViewerInterface
 {
-    public function render(string $template, array $args = [])
+    public function render(string $template, array $args = []): string
     {
         extract($args, EXTR_SKIP);
 
@@ -25,7 +25,7 @@ class MVCViewTemplate implements TemplateViewerInterface
         eval('?>' . $template);
 
         // require_once(VIEWS_PATH . "{$template}");
-        ob_get_clean();
+        return (string) ob_get_clean();
     }
 
     public function replaceVariables(string $value)

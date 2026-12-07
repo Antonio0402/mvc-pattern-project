@@ -57,4 +57,5 @@ $container = require_once(CONFIG_PATH . 'services.php');
 $dispatcher = new Dispatcher($route, $container);
 
 // Dispatch to parse the patterns to get controllers and actions from above registered route and call the respective controller
-$dispatcher->dispatch($request);
+$response = $dispatcher->dispatch($request);
+$response->send();

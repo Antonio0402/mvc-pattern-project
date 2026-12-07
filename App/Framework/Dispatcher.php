@@ -20,7 +20,7 @@ class Dispatcher
     ) {
     }
 
-    public function dispatch(Request $request): void
+    public function dispatch(Request $request): Response
     {
         $path = $this->getPath($request->uri);
         $request_method = $request->method;
@@ -45,9 +45,11 @@ class Dispatcher
 
         $controller_object->setView($this->container->get(TemplateViewerInterface::class));
 
+        $controller_object->setResponse($this->container->get(Response::class));
+
         $args = $this->getArgumentsFromRoute($controller, $action, $route);
 
-        $controller_object->$action(...$args);
+        return $controller_object->$action(...$args);
 
     }
 

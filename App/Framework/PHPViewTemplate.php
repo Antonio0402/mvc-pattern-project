@@ -4,12 +4,12 @@ namespace App\Framework;
 
 class PHPViewTemplate implements TemplateViewerInterface
 {
-    public function render(string $template, array $args = []): void
+    public function render(string $template, array $args = []): string
     {
         extract($args, EXTR_SKIP);
 
         ob_start();
-        require_once(VIEWS_PATH . "{$template}");
-        echo ob_get_clean();
+        require VIEWS_PATH . "{$template}";
+        return (string) ob_get_clean();
     }
 }

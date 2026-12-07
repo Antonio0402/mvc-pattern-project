@@ -2,13 +2,13 @@
 
 namespace App\Controllers;
 
-use App\Framework\PHPViewTemplate;
+use App\Framework\Controller;
+use App\Framework\Response;
 
-class Home
+class Home extends Controller
 {
-    public function index()
+    public function index(): Response
     {
-        $view = new PHPViewTemplate();
-        echo $view->render('Home/home.php');
+        return $this->view('Home/home.php');
     }
 }

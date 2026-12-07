@@ -2,10 +2,13 @@
 
 namespace App\Controllers\Admin;
 
-class Home
+use App\Framework\Controller;
+use App\Framework\Response;
+
+class Home extends Controller
 {
-    public function index()
+    public function index(): Response
     {
-        echo 'This is the Admin Home controller';
+        return $this->response->setBody('This is the Admin Home controller');
     }
 }

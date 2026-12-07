@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Models\Transaction as TransactionModel;
 use App\Models\Database;
 use App\Framework\Controller;
+use App\Framework\Response;
 
 class Transactions extends Controller
 {
@@ -21,7 +22,7 @@ class Transactions extends Controller
         $this->data = self::$transactionModel->getTransactionData();
     }
 
-    public function index()
+    public function index(): Response
     {
         // require_once APP_PATH . 'models/transaction.php';
         $transactions = $this->data['transactions'];
@@ -30,46 +31,45 @@ class Transactions extends Controller
         extract($transactions, EXTR_SKIP);
         extract($total, EXTR_SKIP);
 
-        echo $this->view->render('Transaction/show.mvc.php', [
+        return $this->view('Transaction/show.mvc.php', [
             'transactions' => $transactions,
             'total' => $total
         ]);
     }
-    public function show(string $slug)
+    public function show(string $slug): Response
     {
         $currentTransaction = $this->getTransaction($slug);
 
-        echo $this->view->render('Transaction/slug.mvc.php', [
+        return $this->view('Transaction/slug.mvc.php', [
             'currentTransaction' => $currentTransaction
-            ]);
+        ]);
     }
 
-    public function showPage(string $title, int $id, string $page)
+    public function showPage(string $title, int $id, string $page): Response
     {
-        echo 'This page include data from ' . "{$title}, {$id}, and {$page}";
+        return $this->response->setBody('This page include data from ' . "{$title}, {$id}, and {$page}");
     }
 
-    public function update()
+    public function update(): Response
     {
         $transaction = self::$transactionModel->updateTransaction($row);
         $extractedTransaction = self::$transactionModel->extractTransaction($transaction);
         $itemSlug = self::$transactionModel->getNameOfTransaction($extractedTransaction['checkNumber']);
         if ($transaction) {
-            header("Location: /transactions/{$itemSlug}");
-            exit();
-        } else {
-            $errors = self::$transactionModel->getErrors();
-
-            echo $this->view->render('Transaction/edit.mvc.php', [
-                'transaction' => $extractedTransaction,
-                'errors' => $errors,
-                'btnText' => 'Save',
-                'slug' => $itemSlug
-            ]);
+            return $this->redirect("/transactions/{$itemSlug}");
         }
+
+        $errors = self::$transactionModel->getErrors();
+
+        return $this->view('Transaction/edit.mvc.php', [
+            'transaction' => $extractedTransaction,
+            'errors' => $errors,
+            'btnText' => 'Save',
+            'slug' => $itemSlug
+        ]);
     }
 
-    public function insert()
+    public function insert(): Response
     {
         $row = $this->request->post;
 
@@ -77,47 +77,45 @@ class Transactions extends Controller
 
         if ($transaction) {
             $itemSlug = self::$transactionModel->getNameOfTransaction($transaction['checkNumber']);
-            header("Location: /transactions/{$itemSlug}");
-            exit();
-        } else {
-            $errors = self::$transactionModel->getErrors();
-
-            echo $this->view->render('Transaction/new.mvc.php', [
-                'transaction' => $transaction,
-                'errors' => $errors,
-                'btnText' => 'Create'
-            ]);
+            return $this->redirect("/transactions/{$itemSlug}");
         }
 
+        $errors = self::$transactionModel->getErrors();
+
+        return $this->view('Transaction/new.mvc.php', [
+            'transaction' => $transaction,
+            'errors' => $errors,
+            'btnText' => 'Create'
+        ]);
     }
-    public function edit(string $id)
+    public function edit(string $id): Response
     {
         $transaction = $this->getTransaction($id, 'checkNumber');
 
         $itemSlug = self::$transactionModel->getNameOfTransaction($transaction['checkNumber']);
 
-        echo $this->view->render('Transaction/edit.mvc.php', [
+        return $this->view('Transaction/edit.mvc.php', [
             'transaction' => $transaction,
             'btnText' => 'Save',
             'slug' => $itemSlug
         ]);
     }
 
-    public function delete(string $id)
+    public function delete(string $id): Response
     {
 
         $transaction = $this->getTransaction($id, 'checkNumber');
 
         $itemSlug = self::$transactionModel->getNameOfTransaction($transaction['checkNumber']);
 
-        echo $this->view->render('Transaction/delete.mvc.php', [
+        return $this->view('Transaction/delete.mvc.php', [
             'id' => $id,
             'slug' => $itemSlug
         ]);
 
     }
 
-    public function destroy(string $id)
+    public function destroy(string $id): Response
     {
 
         $row = $this->getTransaction($id, 'checkNumber');
@@ -127,8 +125,7 @@ class Transactions extends Controller
         //     throw new PageNotFoundException("404 Not Found on route of {$id}");
         //     exit();
         // }
-        header("Location: /transactions/show");
-        exit();
+        return $this->redirect('/transactions/show');
     }
 
     private function getTransaction(string $id, $type = 'slug')
