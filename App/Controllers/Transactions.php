@@ -2,46 +2,33 @@
 
 namespace App\Controllers;
 
-use App\Models\Transaction as TransactionModel;
-use App\Models\Database;
 use App\Framework\Controller;
+use App\Framework\Exceptions\PageNotFoundException;
 use App\Framework\Response;
+use App\Models\Transaction as TransactionModel;
 
 class Transactions extends Controller
 {
-    private static ?TransactionModel $transactionModel = null;
-    private $data = null;
-
-
-    public function __construct(
-    ) {
-        if (self::$transactionModel === null) {
-            self::$transactionModel = new TransactionModel(new Database(DATA_PATH . 'transactions.csv'));
-        }
-
-        $this->data = self::$transactionModel->getTransactionData();
+    public function __construct(private TransactionModel $transactionModel)
+    {
     }
 
     public function index(): Response
     {
-        // require_once APP_PATH . 'models/transaction.php';
-        $transactions = $this->data['transactions'];
-        $total = $this->data['total'];
-
-        extract($transactions, EXTR_SKIP);
-        extract($total, EXTR_SKIP);
+        $data = $this->transactionModel->getTransactionData();
 
         return $this->view('Transaction/show.mvc.php', [
-            'transactions' => $transactions,
-            'total' => $total
+            'transactions' => $data['transactions'],
+            'totals' => $data['totals'],
         ]);
     }
+
     public function show(string $slug): Response
     {
         $currentTransaction = $this->getTransaction($slug);
 
         return $this->view('Transaction/slug.mvc.php', [
-            'currentTransaction' => $currentTransaction
+            'currentTransaction' => $currentTransaction,
         ]);
     }
 
@@ -50,111 +37,80 @@ class Transactions extends Controller
         return $this->response->setBody('This page include data from ' . "{$title}, {$id}, and {$page}");
     }
 
-    public function update(): Response
+    public function update(string $id): Response
     {
-        $transaction = self::$transactionModel->updateTransaction($row);
-        $extractedTransaction = self::$transactionModel->extractTransaction($transaction);
-        $itemSlug = self::$transactionModel->getNameOfTransaction($extractedTransaction['checkNumber']);
-        if ($transaction) {
+        $row = $this->request->post;
+        $updated = $this->transactionModel->updateTransaction($id, $row);
+
+        if ($updated !== false) {
+            $itemSlug = $this->transactionModel->getNameOfTransaction($updated['checkNumber']);
             return $this->redirect("/transactions/{$itemSlug}");
         }
 
-        $errors = self::$transactionModel->getErrors();
-
         return $this->view('Transaction/edit.mvc.php', [
-            'transaction' => $extractedTransaction,
-            'errors' => $errors,
+            'transaction' => $row,
+            'errors' => $this->transactionModel->getErrors(),
             'btnText' => 'Save',
-            'slug' => $itemSlug
+            'slug' => $this->transactionModel->getNameOfTransaction($id),
         ]);
     }
 
     public function insert(): Response
     {
         $row = $this->request->post;
+        $slug = $this->transactionModel->insertTransaction($row);
 
-        $transaction = self::$transactionModel->insertTransaction($row);
-
-        if ($transaction) {
-            $itemSlug = self::$transactionModel->getNameOfTransaction($transaction['checkNumber']);
-            return $this->redirect("/transactions/{$itemSlug}");
+        if ($slug !== false) {
+            return $this->redirect("/transactions/{$slug}");
         }
 
-        $errors = self::$transactionModel->getErrors();
-
         return $this->view('Transaction/new.mvc.php', [
-            'transaction' => $transaction,
-            'errors' => $errors,
-            'btnText' => 'Create'
+            'transaction' => $row,
+            'errors' => $this->transactionModel->getErrors(),
+            'btnText' => 'Create',
         ]);
     }
+
     public function edit(string $id): Response
     {
         $transaction = $this->getTransaction($id, 'checkNumber');
-
-        $itemSlug = self::$transactionModel->getNameOfTransaction($transaction['checkNumber']);
+        $itemSlug = $this->transactionModel->getNameOfTransaction($transaction['checkNumber']);
 
         return $this->view('Transaction/edit.mvc.php', [
             'transaction' => $transaction,
             'btnText' => 'Save',
-            'slug' => $itemSlug
+            'slug' => $itemSlug,
         ]);
     }
 
     public function delete(string $id): Response
     {
-
         $transaction = $this->getTransaction($id, 'checkNumber');
-
-        $itemSlug = self::$transactionModel->getNameOfTransaction($transaction['checkNumber']);
+        $itemSlug = $this->transactionModel->getNameOfTransaction($transaction['checkNumber']);
 
         return $this->view('Transaction/delete.mvc.php', [
             'id' => $id,
-            'slug' => $itemSlug
+            'slug' => $itemSlug,
         ]);
-
     }
 
     public function destroy(string $id): Response
     {
-
-        $row = $this->getTransaction($id, 'checkNumber');
-
-        $deletedTransaction = self::$transactionModel->deleteTransaction($row);
-        // if (!$deletedTransaction) {
-        //     throw new PageNotFoundException("404 Not Found on route of {$id}");
-        //     exit();
-        // }
-        return $this->redirect('/transactions/show');
-    }
-
-    private function getTransaction(string $id, $type = 'slug')
-    {
-
-        $transaction = [];
-        if ($type = 'slug') {
-            if (empty($this->$data) && ! empty($id)) {
-                foreach ($data['transactions'] as $item) {
-                    $itemCheckID = getIdByType($type);
-                    if ($itemCheckID === $id) {
-                        $transaction = $item;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (empty($transaction)) {
+        if (! $this->transactionModel->deleteTransaction($id)) {
             throw new PageNotFoundException("404 Not Found on route of {$id}");
         }
 
+        return $this->redirect('/transactions/index');
     }
 
-    private function getIdByType($type)
+    private function getTransaction(string $id, string $type = 'slug'): array
     {
-        return match($type) {
-            "slug" => strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $item['checkNumber']), '-')),
-            default => $item['checkNumber']
-        };
+        $transaction = $this->transactionModel->findTransaction($id, $type);
+
+        if ($transaction === null) {
+            throw new PageNotFoundException("404 Not Found on route of {$id}");
+        }
+
+        return $transaction;
     }
 }

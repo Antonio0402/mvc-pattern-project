@@ -2,94 +2,112 @@
 
 namespace App\Models;
 
+use RuntimeException;
+
 class Database
 {
-    private $files = [];
-    private $file = null;
-    public static string $data_path = DATA_PATH;
-    public function __construct(
-        string $fileName
-    ) {
-        $this->files = $this->getDataFromDirectory();
-
-        if (! file_exists($fileName) || !in_array($fileName, $this->files)) {
-            trigger_error('File not found: ' . $fileName, E_USER_ERROR);
+    public function __construct(private string $fileName)
+    {
+        if (! file_exists($fileName)) {
+            throw new RuntimeException('File not found: ' . $fileName);
         }
-        $this->file = fopen($fileName, 'r');
     }
 
-
-    public function getDataFromDirectory(?string $dirPath = null): array
+    public function readRows(?callable $rowMapper = null): array
     {
-        $dirPath ??= self::$data_path;
-        $files = [];
-        $dir   = scandir($dirPath);
-        foreach ($dir as $file) {
-            if (is_dir($file)) {
-                continue;
+        $handle = fopen($this->fileName, 'r');
+        if ($handle === false) {
+            throw new RuntimeException('Unable to open file: ' . $this->fileName);
+        }
+
+        try {
+            fgetcsv($handle, 0, ',', '"', '');
+            $rows = [];
+            while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+                $rows[] = $rowMapper ? $rowMapper($row) : $row;
             }
 
-            $files[] = $dirPath . $file;
+            return $rows;
+        } finally {
+            fclose($handle);
         }
-
-        return $files;
     }
 
-    public function getDataFromFile(string $fileName, ?callable $transactionHandler = null): array
+    public function appendRow(array $row): bool
     {
-        $file =  $this->file;
-        $transactions = [];
-        while (($transaction = fgetcsv($file)) !== false) {
-            if ($transactionHandler) {
-                $transaction = $transactionHandler($transaction);
+        $handle = fopen($this->fileName, 'a');
+        if ($handle === false) {
+            return false;
+        }
+
+        try {
+            return fputcsv($handle, $row, ',', '"', '') !== false;
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * Atomically rewrite data rows while preserving the CSV header.
+     * $mutator receives each row and returns an updated row, null to drop, or false to abort.
+     */
+    public function rewriteRows(callable $mutator): bool
+    {
+        $source = fopen($this->fileName, 'r');
+        if ($source === false) {
+            return false;
+        }
+
+        $tempFileName = tempnam(dirname($this->fileName), 'csv_');
+        if ($tempFileName === false) {
+            fclose($source);
+            return false;
+        }
+
+        $temp = fopen($tempFileName, 'w');
+        if ($temp === false) {
+            fclose($source);
+            @unlink($tempFileName);
+            return false;
+        }
+
+        $committed = false;
+        try {
+            $header = fgetcsv($source, 0, ',', '"', '');
+            if ($header !== false && fputcsv($temp, $header, ',', '"', '') === false) {
+                return false;
             }
-            $transactions[] = $transaction;
-        }
 
-        return $transactions;
-    }
-
-
-    public function getDataById(int $id = 0): array | null
-    {
-        if ($id < 1) {
-            return [];
-        }
-
-        if (!$this->file) {
-            return null;
-        }
-
-        fgetcsv($this->file);
-        $currentId = 1;
-
-        while (($transaction = fgetcsv($this->file)) !== false) {
-            if ($currentId === $id) {
-                return $transaction;
+            while (($row = fgetcsv($source, 0, ',', '"', '')) !== false) {
+                $next = $mutator($row);
+                if ($next === false) {
+                    return false;
+                }
+                if ($next === null) {
+                    continue;
+                }
+                if (fputcsv($temp, $next, ',', '"', '') === false) {
+                    return false;
+                }
             }
 
-            $currentId++;
-        }
+            fclose($temp);
+            $temp = null;
+            fclose($source);
+            $source = null;
 
-        return null;
-    }
-
-    public function allFilesInfo()
-    {
-
-        if (empty($this->files)) {
-            $this->files = $this->getDataFromDirectory(self::$data_path);
-        }
-        return $this->files;
-
-    }
-
-
-    public function __destruct()
-    {
-        if ($this->file) {
-            fclose($this->file);
+            $committed = rename($tempFileName, $this->fileName);
+            return $committed;
+        } finally {
+            if ($temp !== null) {
+                fclose($temp);
+            }
+            if ($source !== null) {
+                fclose($source);
+            }
+            if (! $committed && file_exists($tempFileName)) {
+                unlink($tempFileName);
+            }
         }
     }
-
 }
